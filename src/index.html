@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' ws://localhost:*"
+    />
+    <title>Treino de Bateria</title>
+    <link rel="stylesheet" href="./ui/styles.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Monitor da bateria</h1>
+      <div class="connection">
+        <span id="status" role="status"></span>
+        <select id="devices" aria-label="Dispositivo MIDI"></select>
+        <button id="retry">Tentar de novo</button>
+      </div>
+    </header>
+    <p id="help" hidden></p>
+
+    <section class="recording-panel" aria-labelledby="recording-title">
+      <div class="row">
+        <h2 id="recording-title">Gravação guiada</h2>
+        <button id="record" class="primary" disabled>Gravar</button>
+        <button id="open-folder">Abrir pasta</button>
+        <span id="notice" role="status"></span>
+      </div>
+      <p class="hint">
+        Clique em Gravar, escolha uma peça e bata 5 vezes fraco e 5 vezes forte. Repita com as
+        outras e pule as que você não tem.
+      </p>
+      <div id="pieces"></div>
+    </section>
+
+    <main>
+      <section aria-labelledby="summary-title">
+        <div class="row">
+          <h2 id="summary-title">O que o módulo envia</h2>
+          <button id="clear">Limpar</button>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Sinal</th>
+              <th>Canal</th>
+              <th>Vezes</th>
+              <th>Último</th>
+              <th>Mín. a máx.</th>
+              <th>Menor intervalo</th>
+            </tr>
+          </thead>
+          <tbody id="summary"></tbody>
+        </table>
+        <p id="empty">Nenhum sinal ainda. Bata em qualquer peça.</p>
+      </section>
+      <section aria-labelledby="events-title">
+        <h2 id="events-title">Últimos sinais</h2>
+        <ol id="events"></ol>
+      </section>
+    </main>
+    <script type="module" src="./ui/main.ts"></script>
+  </body>
+</html>

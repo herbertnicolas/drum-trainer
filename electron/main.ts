@@ -1,0 +1,79 @@
+import { mkdirSync } from 'node:fs'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { app, BrowserWindow, ipcMain, session, shell } from 'electron'
+import type { Recording } from '../src/midi/recording'
+import { recordingFileName, recordingsDir, resolveDataDir } from './paths'
+
+const dataDir = resolveDataDir(app.getPath('userData'))
+mkdirSync(dataDir, { recursive: true })
+// Must run before the app is ready: Electron's cache and preferences live here.
+app.setPath('userData', dataDir)
+
+// Two processes would fight over the same MIDI port, which is usually exclusive on Windows.
+if (!app.requestSingleInstanceLock()) app.quit()
+
+// Electron asks for `midiSysex` even when the page requests access without SysEx.
+const ALLOWED_PERMISSIONS = new Set<string>(['midi', 'midiSysex'])
+
+function allowMidi(): void {
+  session.defaultSession.setPermissionRequestHandler((_contents, permission, respond) => {
+    respond(ALLOWED_PERMISSIONS.has(permission))
+  })
+  session.defaultSession.setPermissionCheckHandler((_contents, permission) =>
+    ALLOWED_PERMISSIONS.has(permission),
+  )
+}
+
+function createWindow(): void {
+  const window = new BrowserWindow({
+    width: 1180,
+    height: 800,
+    minWidth: 860,
+    minHeight: 600,
+    backgroundColor: '#14171c',
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: join(__dirname, '../preload/index.js'),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      spellcheck: false,
+      // Without this, Chromium slows the window down when it loses focus.
+      backgroundThrottling: false,
+    },
+  })
+  window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  window.webContents.on('will-navigate', (event) => event.preventDefault())
+
+  const devUrl = process.env.ELECTRON_RENDERER_URL
+  if (devUrl) void window.loadURL(devUrl)
+  else void window.loadFile(join(__dirname, '../renderer/index.html'))
+}
+
+ipcMain.handle('recording:save', async (_event, recording: Recording): Promise<string> => {
+  const dir = recordingsDir(dataDir)
+  await mkdir(dir, { recursive: true })
+  const path = join(dir, recordingFileName(new Date(recording.startedAt)))
+  await writeFile(path, JSON.stringify(recording, null, 1), { encoding: 'utf8', flag: 'wx' })
+  return path
+})
+
+ipcMain.handle('recording:open-folder', async (): Promise<void> => {
+  const dir = recordingsDir(dataDir)
+  await mkdir(dir, { recursive: true })
+  const error = await shell.openPath(dir)
+  if (error) throw new Error(error)
+})
+
+app.on('second-instance', () => {
+  const [window] = BrowserWindow.getAllWindows()
+  if (window?.isMinimized()) window.restore()
+  window?.focus()
+})
+app.on('window-all-closed', () => app.quit())
+
+void app.whenReady().then(() => {
+  allowMidi()
+  createWindow()
+})
