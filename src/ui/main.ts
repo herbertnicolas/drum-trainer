@@ -69,7 +69,7 @@ function showState(state: ConnectionState, devices: Device[]): void {
     selectProfile(connectedTo)
   }
   monitor.setConnection(connectedTo, mapper?.profile ?? null)
-  practice.setReady(connectedTo !== null && mapper !== null)
+  practice.setModule(connectedTo ? (mapper?.profile.name ?? null) : null)
 
   statusEl.textContent = text
   statusEl.dataset.type = state.type

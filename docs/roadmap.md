@@ -12,7 +12,7 @@ Code, comments and docs are in English; the app's screens are in Brazilian Portu
 - [x] 1.5 Evaluator
 - [x] 1.6 Lanes with a fixed beat and latency meter
 - [x] 1.6b Levels, results screen and drum sounds played by the app
-- [ ] 1.7 Save sessions to PostgreSQL
+- [x] 1.7 Save sessions to PostgreSQL
 
 ## Milestone 2: play a Guitar Pro song
 

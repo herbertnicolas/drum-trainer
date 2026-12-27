@@ -1,5 +1,6 @@
 import { LEVELS, levelOf, nextLevel, toPercent, type LevelId } from '../core/levels'
 import type { Score } from '../core/score'
+import type { DatabaseProblem, HistoryResult, SaveResult } from '../core/session'
 import { createElement, getElement } from './dom'
 
 const LEVEL_NAMES: Record<LevelId, string> = {
@@ -32,6 +33,22 @@ function describeNextLevel(accuracy: number): string {
   const points = toPercent(next.minAccuracy) - toPercent(accuracy)
   return `${points === 1 ? 'Falta 1 ponto' : `Faltam ${points} pontos`} para ${LEVEL_NAMES[next.id]}.`
 }
+
+const PROBLEMS: Record<DatabaseProblem, string> = {
+  'not-configured': 'falta o arquivo .env, criado pelo script de instalação',
+  unreachable: 'o PostgreSQL está desligado',
+  'wrong-password': 'a senha do arquivo .env não é aceita pelo PostgreSQL',
+  'no-database': 'o banco drum_trainer não existe; rode o script de instalação',
+  other: 'o PostgreSQL devolveu um erro',
+}
+
+const formatDate = (iso: string): string =>
+  new Date(iso).toLocaleString('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
 
 /** Shows the score: live beside the lanes and, at the end, on the result card. */
 export function createScoreView() {
@@ -74,6 +91,39 @@ export function createScoreView() {
       for (const [type, element] of Object.entries(countEls)) {
         element.textContent = String(score.counts[type as keyof typeof countEls])
       }
+    },
+
+    showHistory({ history, problem }: HistoryResult): void {
+      const recent = history?.recent ?? []
+      getElement('history').replaceChildren(
+        ...recent.map(({ startedAt, accuracy }) => {
+          const item = createElement('li', '')
+          item.append(
+            createElement('span', formatDate(startedAt)),
+            createElement('strong', `${toPercent(accuracy)}%`),
+          )
+          return item
+        }),
+      )
+      const note = getElement('history-problem')
+      note.textContent = problem
+        ? `Histórico indisponível: ${PROBLEMS[problem]}.`
+        : 'Nenhuma ainda. Toque até o fim para salvar.'
+      note.hidden = recent.length > 0
+    },
+
+    /** Null while the session is still being saved. */
+    showSaved(result: SaveResult | null): void {
+      const problem = result?.problem
+      getElement('save-status').textContent = !result
+        ? 'Salvando…'
+        : problem
+          ? `Sessão guardada no computador, porque ${PROBLEMS[problem]}. Ela irá para o banco quando isso for resolvido.`
+          : 'Sessão salva.'
+    },
+
+    showSaveError(detail: string): void {
+      getElement('save-status').textContent = `Não foi possível guardar a sessão. Detalhe: ${detail}`
     },
 
     showRecord(accuracy: number | null): void {

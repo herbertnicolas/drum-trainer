@@ -94,6 +94,11 @@ input { accent-color: var(--accent); }
 }
 #levels li[aria-current] { background: var(--accent); color: var(--on-accent); font-weight: 700; }
 
+#history { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+#history li { display: flex; justify-content: space-between; color: var(--text-muted); }
+#history strong { color: var(--text); font-variant-numeric: tabular-nums; }
+.note { margin: 0; color: var(--text-muted); font-size: 13px; }
+
 #streak { font-size: 64px; line-height: 1; font-variant-numeric: tabular-nums; }
 #streak.hot { color: var(--accent); }
 dl { margin: 0; display: grid; gap: 8px; }

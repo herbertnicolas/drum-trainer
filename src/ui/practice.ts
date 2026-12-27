@@ -1,9 +1,10 @@
 import { calibrate } from '../core/calibration'
-import { Evaluator, DEFAULT_OPTIONS } from '../core/evaluator'
+import { DEFAULT_OPTIONS, Evaluator, type NoteJudgement } from '../core/evaluator'
 import { BEATS_PER_BAR, createRockBeat } from '../core/groove'
 import { Score } from '../core/score'
 import { median } from '../core/stats'
-import type { Hit } from '../core/types'
+import type { PracticeSession, SessionHit, SessionNote } from '../core/session'
+import type { ExpectedNote, Hit } from '../core/types'
 import { currentOutputName, readCalibration, saveCalibration } from '../transport/calibration-store'
 import { Transport } from '../transport/transport'
 import { getElement } from './dom'
@@ -17,7 +18,7 @@ const CALIBRATION_BPM = 100
 const CALIBRATION_BEATS = 16
 /** Best accuracy per song. */
 const RECORDS_KEY = 'records'
-const SONG_ID = 'rock-beat-80'
+const SONG = { id: 'rock-beat-80', title: 'Rock básico' }
 
 interface Session {
   mode: 'practice' | 'calibration'
@@ -28,6 +29,24 @@ interface Session {
   /** Null when this output was never calibrated. */
   offsetMs: number | null
   calibrationHits: number[]
+  startedAt: Date
+  moduleName: string
+  outputName: string
+  hits: SessionHit[]
+  /** Judgement of each note, by note id. */
+  results: Map<number, NoteJudgement>
+}
+
+function toSessionNote(note: ExpectedNote, judgement: NoteJudgement | undefined): SessionNote {
+  const played = judgement && judgement.type !== 'missed' ? judgement : null
+  return {
+    noteId: note.id,
+    piece: note.piece,
+    timeMs: note.timeMs,
+    result: played?.type ?? 'missed',
+    deltaMs: played?.deltaMs ?? null,
+    wrongArticulation: played?.wrongArticulation ?? false,
+  }
 }
 
 export function createPractice() {
@@ -52,7 +71,8 @@ export function createPractice() {
 
   let session: Session | null = null
   let starting = false
-  let ready = false
+  /** Null when no module with a profile is connected. */
+  let moduleName: string | null = null
   let outputName = 'default'
   /** Arrival times of hits judged since the last draw. */
   let pendingHits: number[] = []
@@ -62,8 +82,8 @@ export function createPractice() {
 
   function updateButtons(): void {
     const idle = !session && !starting
-    startButton.disabled = againButton.disabled = !idle || !ready
-    calibrateButton.disabled = !idle || !ready
+    startButton.disabled = againButton.disabled = !idle || moduleName === null
+    calibrateButton.disabled = !idle || moduleName === null
     calibrateButton.hidden = session !== null
     stopButton.hidden = session === null
   }
@@ -75,7 +95,7 @@ export function createPractice() {
   }
 
   function readRecord(): number | null {
-    return readStored<Record<string, number>>(RECORDS_KEY, {})[SONG_ID] ?? null
+    return readStored<Record<string, number>>(RECORDS_KEY, {})[SONG.id] ?? null
   }
 
   async function refreshCalibration(): Promise<void> {
@@ -109,6 +129,11 @@ export function createPractice() {
         score: new Score(),
         offsetMs: practicing ? readCalibration(outputName) : null,
         calibrationHits: [],
+        startedAt: new Date(),
+        moduleName: moduleName ?? '',
+        outputName,
+        hits: [],
+        results: new Map(),
       }
       view.load(notes, beatMs, BEATS_PER_BAR)
       pendingHits = []
@@ -143,19 +168,54 @@ export function createPractice() {
     showCard('intro')
   }
 
-  function finishPractice({ score }: Session): void {
+  /** The local record covers for the database when it is off, and the other way around. */
+  async function refreshHistory(): Promise<void> {
+    const result = await window.drumTrainer.loadHistory(SONG.id)
+    scoreView.showHistory(result)
+    const records = [readRecord(), result.history?.bestAccuracy ?? null].filter((r) => r !== null)
+    scoreView.showRecord(records.length > 0 ? Math.max(...records) : null)
+  }
+
+  async function saveSession(finished: Session): Promise<void> {
+    const { score, offsetMs, startedAt, hits, results } = finished
+    const session: PracticeSession = {
+      song: SONG,
+      startedAt: startedAt.toISOString(),
+      moduleName: finished.moduleName,
+      outputName: finished.outputName,
+      calibrationMs: offsetMs,
+      bpm: PRACTICE_BPM,
+      goodMs: DEFAULT_OPTIONS.goodMs,
+      windowMs: DEFAULT_OPTIONS.windowMs,
+      accuracy: score.accuracy,
+      bestStreak: score.bestStreak,
+      hits,
+      notes: songNotes.map((note) => toSessionNote(note, results.get(note.id))),
+    }
+    scoreView.showSaved(null)
+    try {
+      scoreView.showSaved(await window.drumTrainer.saveSession(session))
+      await refreshHistory()
+    } catch (error) {
+      scoreView.showSaveError(String(error))
+    }
+  }
+
+  function finishPractice(finished: Session): void {
+    const { score } = finished
     stopSession()
     const record = readRecord()
     const newRecord = score.counts.good > 0 && (record === null || score.accuracy > record)
     if (newRecord) {
       const records = readStored<Record<string, number>>(RECORDS_KEY, {})
-      store(RECORDS_KEY, { ...records, [SONG_ID]: score.accuracy })
+      store(RECORDS_KEY, { ...records, [SONG.id]: score.accuracy })
       scoreView.showRecord(score.accuracy)
     }
     // Beating nothing is not a record worth announcing.
     scoreView.showResult(score, newRecord && record !== null)
     showCard('result')
     againButton.focus()
+    void saveSession(finished)
   }
 
   function finishCalibration({ calibrationHits }: Session): void {
@@ -190,6 +250,7 @@ export function createPractice() {
       const missed = session.evaluator.advance(songMs)
       for (const judgement of missed) {
         session.score.add(judgement)
+        session.results.set(judgement.noteId, judgement)
         view.showMiss(judgement.noteId, songMs)
       }
       if (missed.length > 0) scoreView.update(session.score)
@@ -221,6 +282,9 @@ export function createPractice() {
 
     const songHit = { ...hit, timeMs: heardMs - (session.offsetMs ?? 0) }
     const judgement = session.evaluator.hit(songHit)
+    const { piece, velocity } = hit
+    session.hits.push({ piece, timeMs: heardMs, velocity, result: judgement.type })
+    if ('noteId' in judgement) session.results.set(judgement.noteId, judgement)
     session.score.add(judgement)
     view.showHit(songHit, judgement)
     scoreView.update(session.score)
@@ -239,13 +303,14 @@ export function createPractice() {
   view.load(songNotes, 60_000 / PRACTICE_BPM, BEATS_PER_BAR)
   scoreView.update(new Score())
   scoreView.showRecord(readRecord())
+  refreshHistory().catch((error: unknown) => console.error('Could not load the history', error))
   updateButtons()
 
   return {
     handleHit,
-    /** Ready when the connected module has a profile. A running session survives a dropped cable. */
-    setReady(value: boolean): void {
-      ready = value
+    /** Null when nothing with a profile is connected. A running session survives a dropped cable. */
+    setModule(name: string | null): void {
+      moduleName = name
       updateButtons()
     },
     stop(): void {

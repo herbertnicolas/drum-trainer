@@ -2,7 +2,11 @@ import { mkdirSync } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { app, BrowserWindow, ipcMain, session, shell } from 'electron'
+import type { PracticeSession } from '../src/core/session'
 import type { Recording } from '../src/midi/recording'
+import { readSetting } from './db/config'
+import { Database } from './db/database'
+import { SessionStore } from './db/session-store'
 import { recordingFileName, recordingsDir, resolveDataDir } from './paths'
 
 const dataDir = resolveDataDir(app.getPath('userData'))
@@ -69,6 +73,15 @@ ipcMain.handle('recording:open-folder', async (): Promise<void> => {
   const error = await shell.openPath(dir)
   if (error) throw new Error(error)
 })
+
+const databaseUrl = readSetting('DATABASE_URL', [app.getAppPath(), dataDir])
+const sessions = new SessionStore(
+  databaseUrl ? new Database(databaseUrl) : null,
+  join(dataDir, 'pending-sessions'),
+)
+
+ipcMain.handle('session:save', (_event, session: PracticeSession) => sessions.save(session))
+ipcMain.handle('session:history', (_event, songId: string) => sessions.loadHistory(songId))
 
 app.on('second-instance', () => {
   const [window] = BrowserWindow.getAllWindows()

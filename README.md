@@ -22,7 +22,7 @@ Node.js, Git, PostgreSQL and caches go to `D:\dev`. If port 5432 is already in u
 
 ## Open the app
 
-Double-click `start.cmd`. The first run downloads the dependencies.
+Double-click `start.cmd`. It downloads the dependencies on the first run and whenever they change.
 
 ## Practice
 
@@ -40,6 +40,9 @@ the frame that shows it; it does not include the module's own delay.
 or you will hear every hit twice. The samples come from FluidR3 GM (MIT license, see
 `src/sound/samples/LICENSE.txt`).
 
+Finished sessions go to PostgreSQL, with every hit and the result of every note. If the database is
+off, they wait in `D:\apps\drum-trainer\data\pending-sessions` and are sent when it is back.
+
 What comes next is in [docs/roadmap.md](docs/roadmap.md).
 
 ## Record the kit
@@ -48,6 +51,12 @@ What comes next is in [docs/roadmap.md](docs/roadmap.md).
 2. Click **Gravar**, pick a piece and hit it 5 times softly and 5 times hard.
 3. Repeat for the other pieces. For the hi-hat, also record the pedal on its own.
 4. Click **Parar e salvar**. The file goes to `D:\apps\drum-trainer\data\recordings`.
+
+## Database
+
+The app reads `DATABASE_URL` from the `.env` in this folder, created by the setup script, and
+applies the migrations in `electron/db/migrations` by itself. To change the tables, add a new
+migration and list it in `electron/db/database.ts`; never edit one that was already released.
 
 ## Module profiles
 
@@ -62,7 +71,7 @@ In a Command Prompt, run `env.cmd` first to use Node.js and the caches on `D:\`.
 | Command | Purpose |
 |---|---|
 | `npm run dev` | Open with hot reload |
-| `npm test` | Run the tests (no kit needed) |
+| `npm test` | Run the tests (no kit needed). The database tests use `DATABASE_URL_TEST` from `.env` and are skipped without it |
 | `npm run typecheck` | Check the types |
 
 App data lives in `D:\apps\drum-trainer\data`. Set `DRUM_TRAINER_DATA` to use another folder.
