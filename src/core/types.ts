@@ -1,3 +1,5 @@
+import type { PieceId } from './pieces'
+
 /** Raw MIDI message, timestamped on the `performance.now()` clock. */
 export interface MidiMessage {
   timeMs: number
@@ -10,3 +12,10 @@ export type MidiEvent =
   | { type: 'control'; channel: number; controller: number; value: number }
   | { type: 'pressure'; channel: number; note: number; value: number }
   | { type: 'other' }
+
+/** A stroke on a known piece, whatever the module that sent it. */
+export interface Hit {
+  piece: PieceId
+  timeMs: number
+  velocity: number
+}

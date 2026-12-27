@@ -5,6 +5,7 @@
     "moduleResolution": "Bundler",
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": ["node"],
+    "resolveJsonModule": true,
     "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
@@ -12,5 +13,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["electron", "src", "tests", "electron.vite.config.ts", "vitest.config.mts"]
+  "include": ["electron", "src", "profiles", "tests", "electron.vite.config.ts", "vitest.config.mts"]
 }

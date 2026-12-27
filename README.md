@@ -30,6 +30,12 @@ Double-click `start.cmd`. The first run downloads the dependencies.
 3. Repeat for the other pieces. For the hi-hat, also record the pedal on its own.
 4. Click **Parar e salvar**. The file goes to `D:\apps\drum-trainer\data\recordings`.
 
+## Module profiles
+
+`profiles/aroma-tdx15s.json` says which piece each MIDI note is and how to spot double triggers.
+It was built from a real recording, kept in `tests/fixtures`. The TDX-15S sends the same note for
+a half-open and an open hi-hat, and for the ride and its bell, so the app cannot tell them apart.
+
 ## Development
 
 In a Command Prompt, run `env.cmd` first to use Node.js and the caches on `D:\`.
