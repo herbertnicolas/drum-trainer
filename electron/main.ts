@@ -29,11 +29,11 @@ function setUpPermissions(): void {
 
 function createWindow(): void {
   const window = new BrowserWindow({
-    width: 1180,
-    height: 800,
-    minWidth: 860,
-    minHeight: 600,
-    backgroundColor: '#14171c',
+    width: 1240,
+    height: 820,
+    minWidth: 960,
+    minHeight: 640,
+    backgroundColor: '#12131c',
     autoHideMenuBar: true,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
@@ -41,6 +41,8 @@ function createWindow(): void {
       sandbox: true,
       nodeIntegration: false,
       spellcheck: false,
+      // Lets the drum sounds play on the first hit, before any click in the window.
+      autoplayPolicy: 'no-user-gesture-required',
       // Without this, Chromium slows the window down when it loses focus.
       backgroundThrottling: false,
     },

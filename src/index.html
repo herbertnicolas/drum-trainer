@@ -25,27 +25,76 @@
     <p id="help" hidden></p>
 
     <div id="practice-view" class="view">
-      <section>
-        <div class="row">
-          <button id="start" class="primary" disabled>Começar</button>
-          <button id="calibrate" disabled>Calibrar</button>
-          <span>Ritmo de rock, 80 BPM, 1 minuto</span>
-          <span id="calibration"></span>
+      <div class="toolbar">
+        <button id="stop" hidden>Parar</button>
+        <button id="calibrate" disabled>Calibrar</button>
+        <span id="calibration"></span>
+        <label class="sound">
+          <input id="sound-enabled" type="checkbox" />
+          Som da bateria
+        </label>
+        <input id="sound-volume" type="range" min="0" max="100" aria-label="Volume da bateria" />
+      </div>
+      <div class="stage">
+        <aside class="panel">
+          <h2>Precisão</h2>
+          <div class="ring">
+            <svg viewBox="0 0 120 120" aria-hidden="true">
+              <circle cx="60" cy="60" r="52" class="ring-track" />
+              <circle cx="60" cy="60" r="52" class="ring-value" id="ring" pathLength="100" />
+            </svg>
+            <strong id="accuracy">–</strong>
+          </div>
+          <ol id="levels"></ol>
+        </aside>
+
+        <div class="board">
+          <div id="progress"></div>
+          <canvas id="lanes" aria-label="Pistas com as notas a tocar"></canvas>
+          <div id="overlay">
+            <div id="intro-card" class="card">
+              <h2>Rock básico</h2>
+              <p>80 BPM, 1 minuto</p>
+              <p id="practice-message" role="status">
+                Bata em cada nota quando ela chegar ao alvo.
+              </p>
+              <button id="start" class="primary big" disabled>Começar</button>
+            </div>
+            <div id="calibration-card" class="card" hidden>
+              <h2>Calibrando</h2>
+              <p>Espere a contagem de 4 e bata na caixa junto com cada clique.</p>
+              <strong id="calibration-count">0 de 16</strong>
+            </div>
+            <div id="result-card" class="card" hidden>
+              <span id="new-record">Novo recorde!</span>
+              <div id="result-stars" aria-hidden="true"></div>
+              <h2 id="result-level"></h2>
+              <strong id="result-accuracy"></strong>
+              <p>das notas no tempo certo</p>
+              <div id="result-bar" aria-hidden="true"></div>
+              <p id="result-tip" role="status"></p>
+              <button id="again" class="primary big">Tocar de novo</button>
+            </div>
+          </div>
         </div>
-        <p id="practice-message" role="status">
-          Calibre uma vez para cada saída de áudio e clique em Começar.
-        </p>
-      </section>
-      <canvas id="lanes" aria-label="Pistas com as notas a tocar"></canvas>
-      <dl>
-        <div><dt>Certas</dt><dd id="count-good" class="good">0</dd></div>
-        <div><dt>Adiantadas</dt><dd id="count-early" class="early">0</dd></div>
-        <div><dt>Atrasadas</dt><dd id="count-late" class="late">0</dd></div>
-        <div><dt>Perdidas</dt><dd id="count-missed" class="missed">0</dd></div>
-        <div><dt>Extras</dt><dd id="count-extra" class="missed">0</dd></div>
-        <div><dt>Desvio mediano</dt><dd id="median-delta">–</dd></div>
-        <div><dt>Do golpe à tela</dt><dd id="latency">–</dd></div>
-      </dl>
+
+        <aside class="panel">
+          <h2>Sequência</h2>
+          <strong id="streak">0</strong>
+          <dl>
+            <div><dt>Melhor sequência</dt><dd id="best-streak">0</dd></div>
+            <div><dt>Recorde</dt><dd id="record">–</dd></div>
+          </dl>
+          <dl class="counts">
+            <div class="good"><dt>Certas</dt><dd id="count-good">0</dd></div>
+            <div class="off"><dt>Cedo</dt><dd id="count-early">0</dd></div>
+            <div class="off"><dt>Tarde</dt><dd id="count-late">0</dd></div>
+            <div class="missed"><dt>Perdidas</dt><dd id="count-missed">0</dd></div>
+            <div class="missed"><dt>Extras</dt><dd id="count-extra">0</dd></div>
+          </dl>
+          <p class="latency">Latência: <span id="latency">–</span></p>
+        </aside>
+      </div>
     </div>
 
     <div id="monitor-view" class="view" hidden>
