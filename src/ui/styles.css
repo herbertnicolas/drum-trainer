@@ -7,6 +7,7 @@
   --text-muted: #a3abb9;
   --accent: #f2a541;
   --success: #62c98d;
+  --early: #6fb1f5;
   --error: #f27d72;
   font: 15px/1.45 'Segoe UI', system-ui, sans-serif;
 }
@@ -22,7 +23,6 @@ body {
   background: var(--background);
   color: var(--text);
 }
-h1 { font-size: 22px; margin: 0; }
 h2 { font-size: 16px; margin: 0; }
 header, .row, .connection { display: flex; align-items: center; gap: 12px; }
 header { justify-content: space-between; }
@@ -42,6 +42,19 @@ button:disabled { opacity: 0.45; cursor: default; }
 .primary { background: var(--accent); border-color: var(--accent); color: #1b1408; font-weight: 600; }
 .primary:hover:not(:disabled) { background: #ffbb60; }
 .primary.recording { background: var(--error); border-color: var(--error); }
+nav { display: flex; gap: 8px; }
+nav button[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
+.view { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 16px; }
+#calibration { color: var(--text-muted); margin-left: auto; }
+#practice-message { margin: 10px 0 0; }
+#lanes { flex: 1; min-height: 0; width: 100%; border: 1px solid var(--border); border-radius: 8px; }
+dl { display: flex; justify-content: space-between; gap: 16px; margin: 0; }
+dt { color: var(--text-muted); }
+dd { margin: 0; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+dd.good { color: var(--success); }
+dd.early { color: var(--early); }
+dd.late { color: var(--accent); }
+dd.missed { color: var(--error); }
 #profile { color: var(--text-muted); }
 #status { color: var(--error); font-weight: 600; }
 #status[data-type='connected'] { color: var(--success); }
