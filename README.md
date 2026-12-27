@@ -1,8 +1,9 @@
 # Drum Trainer
 
 Windows desktop app that will compare what you play on an electronic drum kit with a Guitar Pro
-tab. For now it shows and records what the module sends over USB-MIDI. The app's screens are in
-Brazilian Portuguese.
+tab. For now it plays a metronome, scrolls a fixed rock beat and judges each hit in real time. It
+can also show and record what the module sends over USB-MIDI. The app's screens are in Brazilian
+Portuguese.
 
 ## Set up the computer (once)
 
@@ -23,9 +24,20 @@ Node.js, Git, PostgreSQL and caches go to `D:\dev`. If port 5432 is already in u
 
 Double-click `start.cmd`. The first run downloads the dependencies.
 
-## Record the kit
+## Practice
 
 1. Turn the module on and plug in the USB cable. The status should change to **Conectada**.
+2. Click **Calibrar** and hit the snare on each of the 16 clicks after the count-in. Do this once
+   for each audio output.
+3. Click **Começar** and play along. Hit each note when it reaches the line.
+
+A hit within 50 ms is right, and within 100 ms it is early or late. The limits are in
+`src/core/evaluator.ts`. **Do golpe à tela** is the time from the MIDI event to the frame that
+shows it; it does not include the module's own delay.
+
+## Record the kit
+
+1. Open the **Monitor** tab.
 2. Click **Gravar**, pick a piece and hit it 5 times softly and 5 times hard.
 3. Repeat for the other pieces. For the hi-hat, also record the pedal on its own.
 4. Click **Parar e salvar**. The file goes to `D:\apps\drum-trainer\data\recordings`.

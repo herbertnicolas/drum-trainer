@@ -16,12 +16,14 @@ if (!app.requestSingleInstanceLock()) app.quit()
 // Electron asks for `midiSysex` even when the page requests access without SysEx.
 const ALLOWED_PERMISSIONS = new Set<string>(['midi', 'midiSysex'])
 
-function allowMidi(): void {
+function setUpPermissions(): void {
   session.defaultSession.setPermissionRequestHandler((_contents, permission, respond) => {
     respond(ALLOWED_PERMISSIONS.has(permission))
   })
-  session.defaultSession.setPermissionCheckHandler((_contents, permission) =>
-    ALLOWED_PERMISSIONS.has(permission),
+  // The `media` check only reveals the names of the audio outputs, used to store one
+  // calibration for each. Opening a microphone still needs the request above, and is denied.
+  session.defaultSession.setPermissionCheckHandler(
+    (_contents, permission) => ALLOWED_PERMISSIONS.has(permission) || permission === 'media',
   )
 }
 
@@ -74,6 +76,6 @@ app.on('second-instance', () => {
 app.on('window-all-closed', () => app.quit())
 
 void app.whenReady().then(() => {
-  allowMidi()
+  setUpPermissions()
   createWindow()
 })

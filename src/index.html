@@ -11,7 +11,10 @@
   </head>
   <body>
     <header>
-      <h1>Monitor da bateria</h1>
+      <nav>
+        <button id="tab-practice" aria-pressed="true">Praticar</button>
+        <button id="tab-monitor" aria-pressed="false">Monitor</button>
+      </nav>
       <div class="connection">
         <span id="profile"></span>
         <span id="status" role="status"></span>
@@ -21,47 +24,73 @@
     </header>
     <p id="help" hidden></p>
 
-    <section class="recording-panel" aria-labelledby="recording-title">
-      <div class="row">
-        <h2 id="recording-title">Gravação guiada</h2>
-        <button id="record" class="primary" disabled>Gravar</button>
-        <button id="open-folder">Abrir pasta</button>
-        <span id="notice" role="status"></span>
-      </div>
-      <p class="hint">
-        Clique em Gravar, escolha uma peça e bata 5 vezes fraco e 5 vezes forte. Repita com as
-        outras e pule as que você não tem.
-      </p>
-      <div id="pieces"></div>
-    </section>
-
-    <main>
-      <section aria-labelledby="summary-title">
+    <div id="practice-view" class="view">
+      <section>
         <div class="row">
-          <h2 id="summary-title">O que o módulo envia</h2>
-          <button id="clear">Limpar</button>
+          <button id="start" class="primary" disabled>Começar</button>
+          <button id="calibrate" disabled>Calibrar</button>
+          <span>Ritmo de rock, 80 BPM, 1 minuto</span>
+          <span id="calibration"></span>
         </div>
-        <table>
-          <thead>
-            <tr>
-              <th>Sinal</th>
-              <th>Peça</th>
-              <th>Canal</th>
-              <th>Vezes</th>
-              <th>Último</th>
-              <th>Mín. a máx.</th>
-              <th>Menor intervalo</th>
-            </tr>
-          </thead>
-          <tbody id="summary"></tbody>
-        </table>
-        <p id="empty">Nenhum sinal ainda. Bata em qualquer peça.</p>
+        <p id="practice-message" role="status">
+          Calibre uma vez para cada saída de áudio e clique em Começar.
+        </p>
       </section>
-      <section aria-labelledby="events-title">
-        <h2 id="events-title">Últimos sinais</h2>
-        <ol id="events"></ol>
+      <canvas id="lanes" aria-label="Pistas com as notas a tocar"></canvas>
+      <dl>
+        <div><dt>Certas</dt><dd id="count-good" class="good">0</dd></div>
+        <div><dt>Adiantadas</dt><dd id="count-early" class="early">0</dd></div>
+        <div><dt>Atrasadas</dt><dd id="count-late" class="late">0</dd></div>
+        <div><dt>Perdidas</dt><dd id="count-missed" class="missed">0</dd></div>
+        <div><dt>Extras</dt><dd id="count-extra" class="missed">0</dd></div>
+        <div><dt>Desvio mediano</dt><dd id="median-delta">–</dd></div>
+        <div><dt>Do golpe à tela</dt><dd id="latency">–</dd></div>
+      </dl>
+    </div>
+
+    <div id="monitor-view" class="view" hidden>
+      <section class="recording-panel" aria-labelledby="recording-title">
+        <div class="row">
+          <h2 id="recording-title">Gravação guiada</h2>
+          <button id="record" class="primary" disabled>Gravar</button>
+          <button id="open-folder">Abrir pasta</button>
+          <span id="notice" role="status"></span>
+        </div>
+        <p class="hint">
+          Clique em Gravar, escolha uma peça e bata 5 vezes fraco e 5 vezes forte. Repita com as
+          outras e pule as que você não tem.
+        </p>
+        <div id="pieces"></div>
       </section>
-    </main>
+
+      <main>
+        <section aria-labelledby="summary-title">
+          <div class="row">
+            <h2 id="summary-title">O que o módulo envia</h2>
+            <button id="clear">Limpar</button>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Sinal</th>
+                <th>Peça</th>
+                <th>Canal</th>
+                <th>Vezes</th>
+                <th>Último</th>
+                <th>Mín. a máx.</th>
+                <th>Menor intervalo</th>
+              </tr>
+            </thead>
+            <tbody id="summary"></tbody>
+          </table>
+          <p id="empty">Nenhum sinal ainda. Bata em qualquer peça.</p>
+        </section>
+        <section aria-labelledby="events-title">
+          <h2 id="events-title">Últimos sinais</h2>
+          <ol id="events"></ol>
+        </section>
+      </main>
+    </div>
     <script type="module" src="./ui/main.ts"></script>
   </body>
 </html>

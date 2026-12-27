@@ -19,3 +19,10 @@ export interface Hit {
   timeMs: number
   velocity: number
 }
+
+/** A note the player should hit, on the song clock: zero is the first beat. */
+export interface ExpectedNote {
+  id: number
+  piece: PieceId
+  timeMs: number
+}
