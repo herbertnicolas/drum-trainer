@@ -42,6 +42,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 .primary { background: var(--accent); border-color: var(--accent); color: #1b1408; font-weight: 600; }
 .primary:hover:not(:disabled) { background: #ffbb60; }
 .primary.recording { background: var(--error); border-color: var(--error); }
+#profile { color: var(--text-muted); }
 #status { color: var(--error); font-weight: 600; }
 #status[data-type='connected'] { color: var(--success); }
 #status[data-type='starting'] { color: var(--text-muted); }

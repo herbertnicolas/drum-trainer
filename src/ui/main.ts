@@ -2,9 +2,10 @@ import type { AppApi } from '../../electron/preload'
 import type { MidiMessage } from '../core/types'
 import { MidiConnection, type ConnectionState, type Device } from '../midi/connection'
 import { parseMessage } from '../midi/message'
+import { findProfile, HitMapper, type MappedMessage } from '../midi/profile'
 import { Recorder } from '../midi/recording'
 import { SignalSummary, type SignalStats } from '../midi/summary'
-import { PIECES } from './pieces'
+import { PIECE_LABELS, PIECES } from './pieces'
 
 declare global {
   interface Window {
@@ -21,6 +22,7 @@ function getElement<T extends HTMLElement>(id: string): T {
   return element as T
 }
 
+const profileEl = getElement('profile')
 const statusEl = getElement('status')
 const helpEl = getElement('help')
 const deviceSelect = getElement<HTMLSelectElement>('devices')
@@ -33,7 +35,8 @@ const emptyEl = getElement('empty')
 const eventsEl = getElement('events')
 
 const summary = new SignalSummary()
-let recentMessages: MidiMessage[] = []
+let recentMessages: { message: MidiMessage; mapped: MappedMessage }[] = []
+let mapper: HitMapper | null = null
 let recorder: Recorder | null = null
 let connectedTo: string | null = null
 let renderRequested = false
@@ -72,6 +75,8 @@ function showState(state: ConnectionState, devices: Device[]): void {
   connectedTo = state.type === 'connected' ? state.name : null
   if (connectedTo) localStorage.setItem(DEVICE_KEY, connectedTo)
 
+  if (connectedTo) selectProfile(connectedTo)
+
   statusEl.textContent = text
   statusEl.dataset.type = state.type
   helpEl.textContent = help ?? ''
@@ -90,10 +95,17 @@ function showState(state: ConnectionState, devices: Device[]): void {
   recordButton.disabled = !connectedTo && !recorder
 }
 
+function selectProfile(deviceName: string): void {
+  const profile = findProfile(deviceName)
+  if (profile !== mapper?.profile) mapper = profile && new HitMapper(profile)
+  profileEl.textContent = profile ? `Perfil: ${profile.name}` : 'Módulo sem perfil'
+}
+
 function handleMessage(message: MidiMessage): void {
   summary.add(message)
   recorder?.add(message)
-  recentMessages.unshift(message)
+  const mapped = mapper?.map(message) ?? { type: 'unmapped' as const }
+  recentMessages.unshift({ message, mapped })
   if (recentMessages.length > MAX_EVENTS) recentMessages.length = MAX_EVENTS
   requestRender()
 }
@@ -124,8 +136,10 @@ function createSummaryRow(signal: SignalStats): HTMLElement {
     signal.type === 'note' && signal.minIntervalMs !== null
       ? `${signal.minIntervalMs.toFixed(0)} ms`
       : '–'
+  const piece = signal.type === 'note' ? mapper?.profile.notes.get(signal.number) : undefined
   row.append(
     createElement('td', `${SIGNAL_LABELS[signal.type]} ${signal.number}`),
+    createElement('td', piece ? PIECE_LABELS[piece] : '–'),
     createElement('td', String(signal.channel)),
     createElement('td', String(signal.count)),
     createElement('td', String(signal.last)),
@@ -135,7 +149,17 @@ function createSummaryRow(signal: SignalStats): HTMLElement {
   return row
 }
 
-function describeMessage({ bytes }: MidiMessage): { text: string; className: string } {
+function describeMessage(
+  { bytes }: MidiMessage,
+  mapped: MappedMessage,
+): { text: string; className: string } {
+  if (mapped.type === 'hit') {
+    const { piece, velocity } = mapped.hit
+    return { text: `${PIECE_LABELS[piece]}, força ${velocity}`, className: 'note' }
+  }
+  if (mapped.type === 'double-trigger') {
+    return { text: `${PIECE_LABELS[mapped.piece]}, disparo duplo ignorado`, className: 'muted' }
+  }
   const e = parseMessage(bytes)
   switch (e.type) {
     case 'note':
@@ -157,8 +181,8 @@ function render(): void {
   emptyEl.hidden = signals.length > 0
 
   eventsEl.replaceChildren(
-    ...recentMessages.map((message) => {
-      const { text, className } = describeMessage(message)
+    ...recentMessages.map(({ message, mapped }) => {
+      const { text, className } = describeMessage(message, mapped)
       const item = createElement('li', '', className)
       const rawBytes = message.bytes.map((b) => b.toString(16).padStart(2, '0')).join(' ')
       item.append(

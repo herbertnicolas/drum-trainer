@@ -1,3 +1,5 @@
+import type { PieceId } from '../core/pieces'
+
 /** Guided recording script. The id goes into the JSON; the label is shown on screen. */
 export const PIECES = [
   { id: 'kick', label: 'Bumbo' },
@@ -14,4 +16,9 @@ export const PIECES = [
   { id: 'crash-2', label: 'Ataque 2' },
   { id: 'ride', label: 'Condução' },
   { id: 'ride-bell', label: 'Condução (cúpula)' },
-] as const
+] as const satisfies readonly { id: PieceId; label: string }[]
+
+export const PIECE_LABELS = Object.fromEntries(PIECES.map((p) => [p.id, p.label])) as Record<
+  PieceId,
+  string
+>
