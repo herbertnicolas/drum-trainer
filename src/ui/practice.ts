@@ -2,17 +2,22 @@ import { calibrate } from '../core/calibration'
 import { Evaluator, DEFAULT_OPTIONS } from '../core/evaluator'
 import { BEATS_PER_BAR, createRockBeat } from '../core/groove'
 import { Score } from '../core/score'
-import { median, percentile } from '../core/stats'
+import { median } from '../core/stats'
 import type { Hit } from '../core/types'
 import { currentOutputName, readCalibration, saveCalibration } from '../transport/calibration-store'
 import { Transport } from '../transport/transport'
 import { getElement } from './dom'
 import { LaneView } from './lane-view'
+import { createScoreView } from './score-view'
+import { readStored, store } from '../storage'
 
 const PRACTICE_BPM = 80
 const PRACTICE_BARS = 20
 const CALIBRATION_BPM = 100
 const CALIBRATION_BEATS = 16
+/** Best accuracy per song. */
+const RECORDS_KEY = 'records'
+const SONG_ID = 'rock-beat-80'
 
 interface Session {
   mode: 'practice' | 'calibration'
@@ -25,26 +30,25 @@ interface Session {
   calibrationHits: number[]
 }
 
-const signed = (value: number): string => {
-  const rounded = Math.round(value)
-  return `${rounded > 0 ? '+' : rounded < 0 ? '−' : ''}${Math.abs(rounded)} ms`
-}
-
 export function createPractice() {
   const startButton = getElement<HTMLButtonElement>('start')
+  const stopButton = getElement<HTMLButtonElement>('stop')
+  const againButton = getElement<HTMLButtonElement>('again')
   const calibrateButton = getElement<HTMLButtonElement>('calibrate')
   const calibrationEl = getElement('calibration')
+  const calibrationCountEl = getElement('calibration-count')
   const messageEl = getElement('practice-message')
   const latencyEl = getElement('latency')
-  const countEls = {
-    good: getElement('count-good'),
-    early: getElement('count-early'),
-    late: getElement('count-late'),
-    missed: getElement('count-missed'),
-    extra: getElement('count-extra'),
+  const progressEl = getElement('progress')
+  const overlay = getElement('overlay')
+  const cards = {
+    intro: getElement('intro-card'),
+    calibration: getElement('calibration-card'),
+    result: getElement('result-card'),
   }
-  const medianEl = getElement('median-delta')
   const view = new LaneView(getElement<HTMLCanvasElement>('lanes'))
+  const scoreView = createScoreView()
+  const songNotes = createRockBeat(PRACTICE_BPM, PRACTICE_BARS)
 
   let session: Session | null = null
   let starting = false
@@ -57,27 +61,28 @@ export function createPractice() {
   let latencies: number[] = []
 
   function updateButtons(): void {
-    startButton.textContent = session?.mode === 'practice' ? 'Parar' : 'Começar'
-    calibrateButton.textContent = session?.mode === 'calibration' ? 'Cancelar' : 'Calibrar'
-    startButton.disabled = starting || (session ? session.mode !== 'practice' : !ready)
-    calibrateButton.disabled = starting || (session ? session.mode !== 'calibration' : !ready)
+    const idle = !session && !starting
+    startButton.disabled = againButton.disabled = !idle || !ready
+    calibrateButton.disabled = !idle || !ready
+    calibrateButton.hidden = session !== null
+    stopButton.hidden = session === null
+  }
+
+  /** Covers the lanes with one card, or with none while playing. */
+  function showCard(name: keyof typeof cards | null): void {
+    overlay.hidden = name === null
+    for (const [key, card] of Object.entries(cards)) card.hidden = key !== name
+  }
+
+  function readRecord(): number | null {
+    return readStored<Record<string, number>>(RECORDS_KEY, {})[SONG_ID] ?? null
   }
 
   async function refreshCalibration(): Promise<void> {
     outputName = await currentOutputName()
     const offsetMs = readCalibration(outputName)
     calibrationEl.textContent =
-      offsetMs === null
-        ? 'Sem calibração: calibre antes de tocar'
-        : `Calibração desta saída de áudio: ${signed(offsetMs)}`
-  }
-
-  function showScore(score: Score): void {
-    for (const [type, element] of Object.entries(countEls)) {
-      element.textContent = String(score.counts[type as keyof typeof countEls])
-    }
-    const delta = score.medianDeltaMs
-    medianEl.textContent = delta === null ? '–' : signed(delta)
+      offsetMs === null ? 'Calibre antes de tocar' : 'Calibrado para esta saída de áudio'
   }
 
   async function start(mode: Session['mode']): Promise<void> {
@@ -89,7 +94,7 @@ export function createPractice() {
       const bpm = practicing ? PRACTICE_BPM : CALIBRATION_BPM
       const beats = practicing ? PRACTICE_BARS * BEATS_PER_BAR : CALIBRATION_BEATS
       const beatMs = 60_000 / bpm
-      const notes = practicing ? createRockBeat(PRACTICE_BPM, PRACTICE_BARS) : []
+      const notes = practicing ? songNotes : []
       const transport = await Transport.start({
         bpm,
         beats,
@@ -110,12 +115,12 @@ export function createPractice() {
       awaitingFrame = []
       latencies = []
       latencyEl.textContent = '–'
-      showScore(session.score)
-      messageEl.textContent = practicing
-        ? 'Espere a contagem de 4 e toque junto com o clique.'
-        : 'Espere a contagem de 4 e bata na caixa junto com cada clique, 16 vezes.'
+      scoreView.update(session.score)
+      calibrationCountEl.textContent = `0 de ${CALIBRATION_BEATS}`
+      showCard(practicing ? null : 'calibration')
       requestAnimationFrame(frame)
     } catch (error) {
+      showCard('intro')
       messageEl.textContent = `Não foi possível iniciar o áudio. Confira a saída de som do Windows. Detalhe: ${String(error)}`
     } finally {
       starting = false
@@ -123,20 +128,34 @@ export function createPractice() {
     }
   }
 
-  function end(message: string): void {
+  function stopSession(): void {
     session?.transport.stop()
     session = null
-    messageEl.textContent = message
+    progressEl.style.transform = ''
     updateButtons()
   }
 
-  function finishPractice({ score, offsetMs }: Session): void {
-    const accuracy = Math.round(score.accuracy * 100)
-    const warning = score.wrongArticulation
-      ? ` Em ${score.wrongArticulation}, o chimbal estava aberto ou a caixa foi no aro.`
-      : ''
-    const noCalibration = offsetMs === null ? ' Calibre para um resultado mais justo.' : ''
-    end(`Fim: ${accuracy}% das notas certas.${warning}${noCalibration}`)
+  function end(message: string): void {
+    stopSession()
+    view.load(songNotes, 60_000 / PRACTICE_BPM, BEATS_PER_BAR)
+    view.draw(0)
+    messageEl.textContent = message
+    showCard('intro')
+  }
+
+  function finishPractice({ score }: Session): void {
+    stopSession()
+    const record = readRecord()
+    const newRecord = score.counts.good > 0 && (record === null || score.accuracy > record)
+    if (newRecord) {
+      const records = readStored<Record<string, number>>(RECORDS_KEY, {})
+      store(RECORDS_KEY, { ...records, [SONG_ID]: score.accuracy })
+      scoreView.showRecord(score.accuracy)
+    }
+    // Beating nothing is not a record worth announcing.
+    scoreView.showResult(score, newRecord && record !== null)
+    showCard('result')
+    againButton.focus()
   }
 
   function finishCalibration({ calibrationHits }: Session): void {
@@ -153,7 +172,7 @@ export function createPractice() {
     }
     saveCalibration(outputName, result.offsetMs)
     void refreshCalibration()
-    end(`Calibrado: ${signed(result.offsetMs)}. Agora clique em Começar.`)
+    end('Calibração salva. Agora é só tocar!')
   }
 
   function frame(frameMs: number): void {
@@ -161,9 +180,7 @@ export function createPractice() {
     if (awaitingFrame.length > 0) {
       latencies.push(...awaitingFrame.map((arrivedMs) => frameMs - arrivedMs))
       awaitingFrame = []
-      const middle = median(latencies)!
-      const p95 = percentile(latencies, 0.95)!
-      latencyEl.textContent = `${middle.toFixed(0)} ms (p95: ${p95.toFixed(0)} ms)`
+      latencyEl.textContent = `${median(latencies)!.toFixed(0)} ms`
     }
     if (!session) return
 
@@ -173,10 +190,12 @@ export function createPractice() {
       const missed = session.evaluator.advance(songMs)
       for (const judgement of missed) {
         session.score.add(judgement)
-        view.showJudgement(judgement)
+        view.showMiss(judgement.noteId, songMs)
       }
-      if (missed.length > 0) showScore(session.score)
+      if (missed.length > 0) scoreView.update(session.score)
       view.draw(songMs)
+      const progress = Math.min(1, Math.max(0, songMs / session.endMs))
+      progressEl.style.transform = `scaleX(${progress})`
       awaitingFrame = pendingHits
       pendingHits = []
 
@@ -193,29 +212,33 @@ export function createPractice() {
     if (!session) return
     const heardMs = session.transport.songMsAt(hit.timeMs)
     if (heardMs === null) return
-    if (session.mode === 'calibration') session.calibrationHits.push(heardMs)
+    if (session.mode === 'calibration') {
+      session.calibrationHits.push(heardMs)
+      const count = session.calibrationHits.filter((time) => time > -300).length
+      calibrationCountEl.textContent = `${Math.min(count, CALIBRATION_BEATS)} de ${CALIBRATION_BEATS}`
+      return
+    }
 
     const songHit = { ...hit, timeMs: heardMs - (session.offsetMs ?? 0) }
     const judgement = session.evaluator.hit(songHit)
     session.score.add(judgement)
     view.showHit(songHit, judgement)
-    if (session.mode === 'practice') showScore(session.score)
+    scoreView.update(session.score)
     pendingHits.push(hit.timeMs)
   }
 
-  startButton.addEventListener('click', () => {
-    if (session) end('Parado.')
-    else void start('practice')
-  })
-  calibrateButton.addEventListener('click', () => {
-    if (session) end('Calibração cancelada.')
-    else void start('calibration')
-  })
+  startButton.addEventListener('click', () => void start('practice'))
+  againButton.addEventListener('click', () => void start('practice'))
+  calibrateButton.addEventListener('click', () => void start('calibration'))
+  stopButton.addEventListener('click', () => end('Parado. Quer tentar de novo?'))
   navigator.mediaDevices.addEventListener('devicechange', () => {
     if (!session) void refreshCalibration()
   })
 
   void refreshCalibration()
+  view.load(songNotes, 60_000 / PRACTICE_BPM, BEATS_PER_BAR)
+  scoreView.update(new Score())
+  scoreView.showRecord(readRecord())
   updateButtons()
 
   return {
@@ -226,7 +249,7 @@ export function createPractice() {
       updateButtons()
     },
     stop(): void {
-      if (session) end('Parado.')
+      if (session) end('Parado. Quer tentar de novo?')
     },
   }
 }

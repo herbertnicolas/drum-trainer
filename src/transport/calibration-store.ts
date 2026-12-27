@@ -1,3 +1,5 @@
+import { readStored, store } from '../storage'
+
 const STORAGE_KEY = 'calibrations'
 
 /** Each output has its own delay, so calibrations are stored by device name. */
@@ -8,19 +10,12 @@ export async function currentOutputName(): Promise<string> {
   return current?.label || 'default'
 }
 
-function readAll(): Record<string, number> {
-  try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as Record<string, number>
-  } catch {
-    return {}
-  }
-}
-
 export function readCalibration(outputName: string): number | null {
-  const value = readAll()[outputName]
+  const value = readStored<Record<string, number>>(STORAGE_KEY, {})[outputName]
   return Number.isFinite(value) ? value! : null
 }
 
 export function saveCalibration(outputName: string, offsetMs: number): void {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...readAll(), [outputName]: offsetMs }))
+  const calibrations = readStored<Record<string, number>>(STORAGE_KEY, {})
+  store(STORAGE_KEY, { ...calibrations, [outputName]: offsetMs })
 }

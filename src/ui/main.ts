@@ -2,9 +2,11 @@ import type { AppApi } from '../../electron/preload'
 import type { MidiMessage } from '../core/types'
 import { MidiConnection, type ConnectionState, type Device } from '../midi/connection'
 import { findProfile, HitMapper } from '../midi/profile'
+import { DrumKit } from '../sound/drum-kit'
 import { getElement } from './dom'
 import { createMonitor } from './monitor'
 import { createPractice } from './practice'
+import { readStored, store } from '../storage'
 
 declare global {
   interface Window {
@@ -13,6 +15,7 @@ declare global {
 }
 
 const DEVICE_KEY = 'midi-device'
+const SOUND_KEY = 'drum-sound'
 
 const profileEl = getElement('profile')
 const statusEl = getElement('status')
@@ -26,6 +29,7 @@ const tabs = {
 
 const monitor = createMonitor()
 const practice = createPractice()
+const kit = new DrumKit()
 let mapper: HitMapper | null = null
 
 function describeState(state: ConnectionState): { text: string; help?: string } {
@@ -91,8 +95,31 @@ function selectProfile(deviceName: string): void {
 
 function handleMessage(message: MidiMessage): void {
   const mapped = mapper?.map(message) ?? { type: 'unmapped' as const }
-  if (mapped.type === 'hit') practice.handleHit(mapped.hit)
+  if (mapped.type === 'hit') {
+    // Sound first: every millisecond before it is heard as delay.
+    kit.play(mapped.hit)
+    practice.handleHit(mapped.hit)
+  }
   monitor.handleMessage(message, mapped)
+}
+
+function setUpSound(): void {
+  const enabledBox = getElement<HTMLInputElement>('sound-enabled')
+  const volumeSlider = getElement<HTMLInputElement>('sound-volume')
+  const saved = readStored(SOUND_KEY, { enabled: true, volume: 80 })
+  enabledBox.checked = saved.enabled
+  volumeSlider.value = String(saved.volume)
+
+  const apply = () => {
+    volumeSlider.disabled = !enabledBox.checked
+    kit.setEnabled(enabledBox.checked)
+    kit.setVolume(volumeSlider.valueAsNumber / 100)
+    store(SOUND_KEY, { enabled: enabledBox.checked, volume: volumeSlider.valueAsNumber })
+  }
+  enabledBox.addEventListener('change', apply)
+  volumeSlider.addEventListener('input', apply)
+  apply()
+  kit.load().catch((error: unknown) => console.error('Could not load the drum sounds', error))
 }
 
 function showTab(name: keyof typeof tabs): void {
@@ -116,4 +143,5 @@ retryButton.addEventListener('click', () => void connection.retry())
 tabs.practice.button.addEventListener('click', () => showTab('practice'))
 tabs.monitor.button.addEventListener('click', () => showTab('monitor'))
 
+setUpSound()
 void connection.start()

@@ -29,11 +29,18 @@ Double-click `start.cmd`. The first run downloads the dependencies.
 1. Turn the module on and plug in the USB cable. The status should change to **Conectada**.
 2. Click **Calibrar** and hit the snare on each of the 16 clicks after the count-in. Do this once
    for each audio output.
-3. Click **Começar** and play along. Hit each note when it reaches the line.
+3. Click **Começar** and play along. Hit each note when it reaches the target.
 
 A hit within 50 ms is right, and within 100 ms it is early or late. The limits are in
-`src/core/evaluator.ts`. **Do golpe à tela** is the time from the MIDI event to the frame that
-shows it; it does not include the module's own delay.
+`src/core/evaluator.ts`. The score is the share of right notes, with extra hits counting against
+it, and the levels are in `src/core/levels.ts`. **Latência** is the time from the MIDI event to
+the frame that shows it; it does not include the module's own delay.
+
+**Som da bateria** plays each hit through the computer. Turn it off if you listen to the module,
+or you will hear every hit twice. The samples come from FluidR3 GM (MIT license, see
+`src/sound/samples/LICENSE.txt`).
+
+What comes next is in [docs/roadmap.md](docs/roadmap.md).
 
 ## Record the kit
 
